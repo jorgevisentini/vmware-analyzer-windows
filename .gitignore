@@ -1,0 +1,26 @@
+# Ambientes virtuais Python
+venv/
+.venv/
+env/
+
+# Cache do Python
+__pycache__/
+*.py[cod]
+
+# Segredos e variáveis de ambiente
+.env
+
+# Configuração local (host, usuário e senha cifrada do vCenter)
+vmware-analyzer.conf
+
+# Relatórios e histórico gerados (dados do ambiente)
+reports/
+
+# Configurações locais de IDE
+.vscode/
+.idea/
+*.zip
+
+# Logs (podem conter nomes do ambiente)
+logs/
+*.log

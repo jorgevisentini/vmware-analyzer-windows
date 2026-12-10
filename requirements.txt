@@ -1,0 +1,4 @@
+# Dependencias do vmware-analyzer
+# A camada vsphere_connect.py reimplementa SmartConnect/Disconnect e funciona
+# tanto com pyVmomi 8.x (que inclui pyVim) quanto com pyVmomi 9.x (que removeu pyVim).
+pyvmomi>=8.0.0,<10

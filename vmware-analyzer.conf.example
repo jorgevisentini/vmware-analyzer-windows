@@ -1,0 +1,6 @@
+[vcenter]
+host =
+user =
+port = 443
+password =
+password_enc =
