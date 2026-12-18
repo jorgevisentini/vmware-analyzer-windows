@@ -232,7 +232,7 @@ def gerar_html(clusters, hosts, vms, datastores, vcenter_host, vcenter_user,
                hostnet_payload=None, hoststor_payload=None, with_devices=False):
     data_hora = datetime.now().strftime("%d/%m/%Y - %H:%M:%S")
     timestamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    nome_arquivo = REPORTS_DIR / f"vmware-analyzer_dashboard_{timestamp}.html"
+    nome_arquivo = REPORTS_DIR / f"vmware-analyzer_inventory_report_{timestamp}.html"
     total_snapshots = sum(v.get('snapshots_count', 0) for v in (snapshots_info or []))
     tabelas = _montar_tabelas(hosts_info, clusters_info, vms_info, snapshots_info, vmhost_groups_info,
                               vmhost_rules_info, datastores_info, vds_info, luns_info, with_devices)

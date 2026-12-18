@@ -248,18 +248,22 @@ Para regenerar a senha cifrada:
 
 ## Uso do analisador principal
 
+O script tem dois subcomandos e **um deles é obrigatório**; sem subcomando, ele encerra com erro e código `2`:
+
+| Subcomando | Função |
+|---|---|
+| `inventory` | Coleta o inventário do vCenter e gera o relatório HTML. É o modo descrito neste README. |
+| `paths-validation` | Validação de adapters, LUNs e paths de storage de um cluster. Em implementação: o subcomando já existe, mas ainda encerra com erro. |
+
+Opções comuns aos dois: `-h`, `-v`, `-q` e `--log-file`. `--with-devices` é só do `inventory`; `--cluster` e `--compare-with` são só do `paths-validation`.
+
 O script pode ser executado de qualquer pasta: configuração, templates, `reports/` e histórico são resolvidos a partir da pasta onde está `vmware-analyzer.py`.
 
 ### Ajuda
 
 ```powershell
 python vmware-analyzer.py --help
-```
-
-ou:
-
-```powershell
-python vmware-analyzer.py -h
+python vmware-analyzer.py inventory --help
 ```
 
 A ajuda termina sem conectar ao vCenter.
@@ -267,7 +271,7 @@ A ajuda termina sem conectar ao vCenter.
 ### Execução padrão
 
 ```powershell
-python vmware-analyzer.py
+python vmware-analyzer.py inventory
 ```
 
 Por padrão:
@@ -281,7 +285,7 @@ Por padrão:
 ### Incluir dispositivos das VMs
 
 ```powershell
-python vmware-analyzer.py --with-devices
+python vmware-analyzer.py inventory --with-devices
 ```
 
 Essa opção adiciona, para cada VM:
@@ -296,14 +300,14 @@ A coleta aumenta o tempo de execução, o volume consultado e o tamanho do HTML.
 ### Mais ou menos mensagens
 
 ```powershell
-python vmware-analyzer.py -v     # detalhado
-python vmware-analyzer.py -q     # só avisos e erros
+python vmware-analyzer.py inventory -v     # detalhado
+python vmware-analyzer.py inventory -q     # só avisos e erros
 ```
 
 ### Gravar o log em arquivo
 
 ```powershell
-python vmware-analyzer.py --log-file logs\analise.log
+python vmware-analyzer.py inventory --log-file logs\analise.log
 ```
 
 O arquivo recebe todas as mensagens, inclusive as detalhadas, mesmo com `-q`. Se já existir, as novas mensagens são acrescentadas ao final.
@@ -311,7 +315,7 @@ O arquivo recebe todas as mensagens, inclusive as detalhadas, mesmo com `-q`. Se
 ### Combinar opções
 
 ```powershell
-python vmware-analyzer.py --with-devices -v
+python vmware-analyzer.py inventory --with-devices -v
 ```
 
 ## Parâmetros de linha de comando
@@ -319,7 +323,7 @@ python vmware-analyzer.py --with-devices -v
 | Parâmetro | Descrição |
 |---|---|
 | `--help`, `-h` | Exibe a ajuda e finaliza antes da conexão. |
-| `--with-devices` | Habilita detalhes de CD/DVD, discos, controladoras e NICs de cada VM. Desabilitado por padrão. |
+| `--with-devices` (só `inventory`) | Habilita detalhes de CD/DVD, discos, controladoras e NICs de cada VM. Desabilitado por padrão. |
 | `-v`, `--verbose` | Ativa as mensagens detalhadas (nível 2). O progresso (nível 1) já é exibido por padrão. |
 | `-q`, `--quiet` | Exibe apenas avisos, erros e o caminho final. Não pode ser combinado com `-v`. |
 | `--log-file ARQUIVO` | Grava o log detalhado no arquivo. Caminho relativo é resolvido a partir da pasta atual. |
@@ -358,30 +362,30 @@ Exemplo em PowerShell:
 ```powershell
 $env:VMWARE_ANALYZER_WORKERS_VMS = "12"
 $env:VMWARE_ANALYZER_WORKERS_SNAPSHOTS = "8"
-python vmware-analyzer.py
+python vmware-analyzer.py inventory
 ```
 
 Exemplo em `cmd.exe`:
 
 ```bat
 set VMWARE_ANALYZER_WORKERS_VMS=12
-python vmware-analyzer.py
+python vmware-analyzer.py inventory
 ```
 
 ## Relatórios gerados
 
-### Dashboard principal
+### Relatório do inventory
 
 Formato do nome:
 
 ```text
-reports/vmware-analyzer_dashboard_YYYY-MM-DD_HHMMSS.html
+reports/vmware-analyzer_inventory_report_YYYY-MM-DD_HHMMSS.html
 ```
 
 Exemplo:
 
 ```text
-reports/vmware-analyzer_dashboard_2026-09-22_160228.html
+reports/vmware-analyzer_inventory_report_2026-09-22_160228.html
 ```
 
 ### Histórico
@@ -836,7 +840,7 @@ Para usar outro arquivo:
 
 ```powershell
 $env:VMWARE_ANALYZER_TEMPLATE = "C:\caminho\dashboard-customizado.html"
-python vmware-analyzer.py
+python vmware-analyzer.py inventory
 ```
 
 O template customizado deve preservar os tokens consumidos pelo gerador. Entre eles:
@@ -1017,13 +1021,13 @@ python -m pip show pyvmomi
 Um teste funcional exige acesso autorizado ao vCenter:
 
 ```powershell
-python vmware-analyzer.py
+python vmware-analyzer.py inventory
 ```
 
 Confirme ao final:
 
 1. ausência de erro de conexão;
-2. criação de `reports/vmware-analyzer_dashboard_*.html`;
+2. criação de `reports/vmware-analyzer_inventory_report_*.html`;
 3. abertura das abas e tabelas no navegador;
 4. carregamento dos gráficos e da topologia;
 5. criação de `reports/history/run_*.json`;
@@ -1032,5 +1036,5 @@ Confirme ao final:
 Para testar a coleta detalhada:
 
 ```powershell
-python vmware-analyzer.py --with-devices
+python vmware-analyzer.py inventory --with-devices
 ```

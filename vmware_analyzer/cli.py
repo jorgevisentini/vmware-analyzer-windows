@@ -31,25 +31,54 @@ EXIT_INTERROMPIDO = 130  # Ctrl+C (argumentos invalidos saem com 2, pelo argpars
 
 
 def _parse_args(argv=None):
+    # Opcoes comuns aos dois subcomandos (log e ajuda), definidas uma unica vez
+    comum = argparse.ArgumentParser(add_help=False)
+    comum.add_argument('-h', '--help', action='help',
+                       help='Exibe esta ajuda e finaliza.')
+    verb_grp = comum.add_mutually_exclusive_group()
+    verb_grp.add_argument('-v', '--verbose', action='store_true',
+                          help='Mensagens detalhadas (o progresso ja e exibido por padrao).')
+    verb_grp.add_argument('-q', '--quiet', action='store_true',
+                          help='Somente avisos e erros no terminal.')
+    comum.add_argument('--log-file', metavar='ARQUIVO',
+                       help='Grava o log detalhado no arquivo.')
+
     parser = argparse.ArgumentParser(
         prog='vmware-analyzer.py',
-        description='Coleta o inventario do vCenter e gera o dashboard HTML em reports/.',
+        description='VMware Analyzer: use um dos subcomandos abaixo. '
+                    'Use "vmware-analyzer.py SUBCOMANDO --help" para ver as opcoes de cada um.',
         epilog='Codigos de saida: 0 = sucesso, 1 = erro, 2 = argumentos invalidos, 130 = interrompido.',
         add_help=False,
         allow_abbrev=False,
     )
     parser.add_argument('-h', '--help', action='help',
                         help='Exibe esta ajuda e finaliza.')
-    parser.add_argument('--with-devices', action='store_true',
-                        help='Coleta CD/DVD, discos, controladoras e placas de rede de cada VM (HTML maior).')
-    verb_grp = parser.add_mutually_exclusive_group()
-    verb_grp.add_argument('-v', '--verbose', action='store_true',
-                          help='Mensagens detalhadas (o progresso ja e exibido por padrao).')
-    verb_grp.add_argument('-q', '--quiet', action='store_true',
-                          help='Somente avisos e erros no terminal.')
-    parser.add_argument('--log-file', metavar='ARQUIVO',
-                        help='Grava o log detalhado no arquivo.')
-    return parser.parse_args(argv)
+    sub = parser.add_subparsers(dest='comando', metavar='SUBCOMANDO')
+
+    inv = sub.add_parser(
+        'inventory', parents=[comum], add_help=False, allow_abbrev=False,
+        help='Coleta o inventario do vCenter e gera o relatorio HTML em reports/.',
+        description='Coleta o inventario do vCenter e gera o relatorio HTML em reports/.',
+    )
+    inv.add_argument('--with-devices', action='store_true',
+                     help='Coleta CD/DVD, discos, controladoras e placas de rede de cada VM (HTML maior).')
+
+    pv = sub.add_parser(
+        'paths-validation', parents=[comum], add_help=False, allow_abbrev=False,
+        help='Valida adapters, LUNs e paths de storage de um cluster (em implementacao).',
+        description='Valida adapters, LUNs e paths de storage de um cluster, com comparacao '
+                    'antes/depois de uma migracao (em implementacao).',
+    )
+    pv.add_argument('--cluster', required=True, metavar='NOME',
+                    help="Nome exato do cluster no vCenter. Use 'all' para todos os clusters.")
+    pv.add_argument('--compare-with', metavar='RELATORIO_ANTERIOR.html',
+                    help='Relatorio paths-validation anterior, usado como baseline da comparacao.')
+    args = parser.parse_args(argv)
+    if args.comando is None:
+        # Sem subcomando: mostra a ajuda (em vez de so a mensagem de erro) e sai com 2
+        parser.print_help()
+        raise SystemExit(2)
+    return args
 
 
 def main(argv=None):
@@ -59,6 +88,9 @@ def main(argv=None):
     nivel_log = 0 if args.quiet else 2 if args.verbose else 1
     # --log-file relativo vale a partir da pasta atual
     configurar_logging(nivel_log, os.path.abspath(args.log_file) if args.log_file else None)
+
+    if args.comando == 'paths-validation':
+        return _paths_validation(args)
 
     timer = PerfTimer()
     debug_print(" Iniciando coleta com observabilidade de performance...", 1)
@@ -99,6 +131,12 @@ def main(argv=None):
         return EXIT_ERRO
     print(nome_arquivo)
     return EXIT_OK
+
+
+def _paths_validation(args):
+    """Subcomando paths-validation: ainda nao implementado."""
+    LOGGER.error(" Erro: o subcomando 'paths-validation' ainda nao foi implementado.")
+    return EXIT_ERRO
 
 
 def _coletar_e_gerar(conexao, timer, VCENTER_HOST, VCENTER_USER, with_devices):
