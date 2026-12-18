@@ -6,8 +6,8 @@
 <title>VMware Analyzer</title>
 <script>
   (function () {
-    var pref = 'light';
-    try { pref = localStorage.getItem('vmwa-theme') || 'light'; } catch (e) {}
+    var pref = 'system';
+    try { pref = localStorage.getItem('vmwa-theme') || 'system'; } catch (e) {}
     var dark = pref === 'dark' || (pref === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     document.documentElement.setAttribute('data-theme-pref', pref);
@@ -883,6 +883,17 @@ __CYTOSCAPE__
   <div id="tab-changelog" class="tab-panel">
     <h1 class="page-title">VMware Analyzer - Changelog</h1>
     <div class="changelog">
+
+      <div class="cl-entry">
+        <div class="cl-head">
+          <span class="cl-ver">v1.26.1</span>
+          <span class="cl-date">18/12/2026</span>
+          <span class="cl-tag fix">UI</span>
+        </div>
+        <ul class="cl-list">
+          <li>O tema padr&atilde;o passa a seguir o sistema (claro ou escuro, conforme o sistema operacional) em vez de sempre abrir no tema claro. Quem j&aacute; escolheu um tema manualmente mant&eacute;m a escolha.</li>
+        </ul>
+      </div>
 
       <div class="cl-entry">
         <div class="cl-head">
@@ -3546,7 +3557,7 @@ __CYTOSCAPE__
       var onChange = function () { if (document.documentElement.getAttribute('data-theme-pref') === 'system') _applyTheme('system'); };
       if (mq.addEventListener) mq.addEventListener('change', onChange); else if (mq.addListener) mq.addListener(onChange);
     }
-    _applyTheme(document.documentElement.getAttribute('data-theme-pref') || 'light');
+    _applyTheme(document.documentElement.getAttribute('data-theme-pref') || 'system');
   })();
 
   function _rerenderThemed() {
