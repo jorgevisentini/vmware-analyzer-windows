@@ -2,6 +2,7 @@
 
 import argparse
 import os
+from pathlib import Path
 
 from .collectors.clusters import obter_cluster_ha_drs_evc, obter_clusters_detalhes_paralelo, obter_vmhost_groups, obter_vmhost_rules
 from .collectors.datastores import obter_datastores_detalhes_paralelo
@@ -10,6 +11,8 @@ from .collectors.luns import obter_luns_hosts_paralelo
 from .collectors.network import obter_rede_hosts
 from .collectors.snapshots import obter_snapshots_vms_paralelo
 from .collectors.storage import obter_storage_hosts
+from .collectors.storage_paths import find_cluster, list_available_clusters, list_clusters
+from .collectors.storage_paths import collect_cluster as coletar_cluster_paths
 from .collectors.vds import obter_vds_detalhes
 from .collectors.vms import obter_vms_detalhes_paralelo
 from .config import _cfg_bool, _cfg_get, obter_credenciais_vcenter
@@ -18,6 +21,8 @@ from .history import _montar_registro_historico, _montar_timeline_data, gravar_h
 from .inventory import obter_todos_objetos
 from .log import LOGGER, configurar_logging, debug_print
 from .paths import CONFIG_PATH
+from .paths_compare import load_baseline
+from .paths_report import TEMPLATE_FILE as PATHS_TEMPLATE, load_template as carregar_template_paths, write_cluster_report
 from .payloads import _enriquecer_clusters_com_ha_drs_evc, _enriquecer_clusters_com_vms, _montar_capacity_payload, _montar_disaster_payload, _montar_drs_score_payload, _montar_payload_dashboard, _montar_topology_payload
 from .render import gerar_html
 from .util import PerfTimer, safe_get_value
@@ -27,6 +32,7 @@ from .vsphere_connect import Disconnect
 # Codigos de saida do processo
 EXIT_OK = 0
 EXIT_ERRO = 1          # configuracao incompleta, falha de conexao ou dashboard nao gerado
+EXIT_DIVERGENCIA = 3   # paths-validation: relatorio gerado, mas com divergencia ou host com falha na coleta
 EXIT_INTERROMPIDO = 130  # Ctrl+C (argumentos invalidos saem com 2, pelo argparse)
 
 
@@ -65,9 +71,11 @@ def _parse_args(argv=None):
 
     pv = sub.add_parser(
         'paths-validation', parents=[comum], add_help=False, allow_abbrev=False,
-        help='Valida adapters, LUNs e paths de storage de um cluster (em implementacao).',
-        description='Valida adapters, LUNs e paths de storage de um cluster, com comparacao '
-                    'antes/depois de uma migracao (em implementacao).',
+        help='Valida adapters, LUNs e paths de storage de um cluster e gera o relatorio HTML em reports/.',
+        description='Valida adapters, LUNs e paths de storage de um cluster e gera o relatorio HTML em reports/. '
+                    'Com --compare-with, compara com um relatorio anterior (antes/depois de uma migracao de storage).',
+        epilog='Codigos de saida: 0 = sucesso, 1 = erro, 2 = argumentos invalidos, '
+               '3 = relatorio gerado com divergencia ou host com falha na coleta, 130 = interrompido.',
     )
     pv.add_argument('--cluster', required=True, metavar='NOME',
                     help="Nome exato do cluster no vCenter. Use 'all' para todos os clusters.")
@@ -79,6 +87,26 @@ def _parse_args(argv=None):
         parser.print_help()
         raise SystemExit(2)
     return args
+
+
+def _conectar_vcenter():
+    """Le as credenciais do .conf e abre a sessao no vCenter.
+
+    Retorna (conexao, host, usuario) ou None (o erro ja foi registrado no log).
+    """
+    host, usuario, senha, porta = obter_credenciais_vcenter()
+    verify_ssl = _cfg_bool('vcenter', 'verify_ssl', False)
+    ca_file = (_cfg_get('vcenter', 'ca_file', '') or '').strip() or None
+
+    if not all([host, usuario, senha]):
+        LOGGER.error(f" Erro: configuracao incompleta. Edite '{CONFIG_PATH}' (host/user/password).")
+        return None
+
+    conexao = criar_conexao_vcenter(host, usuario, senha, porta, verify_ssl=verify_ssl, ca_file=ca_file)
+    if not conexao:
+        LOGGER.error(" Erro: nao foi possivel conectar ao vCenter. Veja a mensagem acima; use -v para mais detalhes.")
+        return None
+    return conexao, host, usuario
 
 
 def main(argv=None):
@@ -95,23 +123,12 @@ def main(argv=None):
     timer = PerfTimer()
     debug_print(" Iniciando coleta com observabilidade de performance...", 1)
 
-    VCENTER_HOST, VCENTER_USER, VCENTER_PASSWD, VCENTER_PORT = obter_credenciais_vcenter()
-
     with_devices = args.with_devices
-    verify_ssl = _cfg_bool('vcenter', 'verify_ssl', False)
-    ca_file = (_cfg_get('vcenter', 'ca_file', '') or '').strip() or None
-
-    if not all([VCENTER_HOST, VCENTER_USER, VCENTER_PASSWD]):
-        LOGGER.error(f" Erro: configuracao incompleta. Edite '{CONFIG_PATH}' (host/user/password).")
-        return EXIT_ERRO
-
-    conexao = criar_conexao_vcenter(VCENTER_HOST, VCENTER_USER, VCENTER_PASSWD, VCENTER_PORT,
-                                    verify_ssl=verify_ssl, ca_file=ca_file)
+    conectado = _conectar_vcenter()
     timer.mark("conectar_vcenter")
-
-    if not conexao:
-        LOGGER.error(" Erro: nao foi possivel conectar ao vCenter. Veja a mensagem acima; use -v para mais detalhes.")
+    if not conectado:
         return EXIT_ERRO
+    conexao, VCENTER_HOST, VCENTER_USER = conectado
 
     # A partir daqui a sessao esta aberta: o finally garante o logout mesmo se
     # a coleta falhar com uma excecao inesperada ou for interrompida (Ctrl+C).
@@ -134,9 +151,98 @@ def main(argv=None):
 
 
 def _paths_validation(args):
-    """Subcomando paths-validation: ainda nao implementado."""
-    LOGGER.error(" Erro: o subcomando 'paths-validation' ainda nao foi implementado.")
-    return EXIT_ERRO
+    """Subcomando paths-validation: coleta adapters, LUNs e paths de um cluster (ou de todos) e gera o relatorio.
+
+    Codigos de saida: 0 = ok, 1 = erro, 3 = relatorio(s) gerado(s), mas com divergencia na
+    validacao ou host(s) com falha na coleta.
+    """
+    # O template e verificado antes de conectar: se faltar, falha sem coletar nada
+    try:
+        carregar_template_paths()
+    except OSError as e:
+        LOGGER.error(f" Erro: {e}")
+        return EXIT_ERRO
+
+    todos = args.cluster.strip().lower() == 'all'
+    if todos and args.compare_with:
+        # O baseline e o relatorio de UM cluster: nao ha como aplica-lo a todos
+        LOGGER.error(" Erro: --compare-with nao pode ser usado com --cluster all: "
+                     "informe o cluster correspondente ao relatorio anterior.")
+        return EXIT_ERRO
+
+    # O baseline tambem e lido antes de conectar: um caminho invalido falha de imediato
+    old_hosts = {}
+    cluster_baseline = None
+    if args.compare_with:
+        baseline = load_baseline(Path(args.compare_with))
+        if baseline is None:
+            return EXIT_ERRO
+        cluster_baseline, old_hosts = baseline
+
+    conectado = _conectar_vcenter()
+    if not conectado:
+        return EXIT_ERRO
+    conexao, vcenter_host, _usuario = conectado
+
+    resultados, falhas = [], []
+    try:
+        content = conexao.RetrieveContent()
+        if todos:
+            clusters = list_clusters(content)
+            if not clusters:
+                LOGGER.error(" Erro: nenhum cluster encontrado no vCenter.")
+                return EXIT_ERRO
+            debug_print(f" {len(clusters)} cluster(s) encontrado(s). Gerando um relatorio por cluster...", 1)
+        else:
+            debug_print(f" Procurando o cluster '{args.cluster}'...", 1)
+            cluster = find_cluster(content, args.cluster)
+            if cluster is None:
+                LOGGER.error(f" Erro: cluster '{args.cluster}' nao encontrado no vCenter.")
+                disponiveis = list_available_clusters(content)
+                if disponiveis:
+                    LOGGER.error(" Clusters disponiveis:")
+                    for nome in disponiveis:
+                        LOGGER.error(f"   - {nome}")
+                return EXIT_ERRO
+            if cluster_baseline and cluster.name != cluster_baseline:
+                LOGGER.error(f" Erro: o relatorio de --compare-with e do cluster '{cluster_baseline}', mas o cluster "
+                             f"atual e '{cluster.name}'. Informe o relatorio anterior do mesmo cluster.")
+                return EXIT_ERRO
+            clusters = [cluster]
+
+        # Cache de datastores compartilhado entre os hosts e clusters (ver _datastore_extents)
+        datastore_cache = {}
+        for cluster in clusters:
+            nome = cluster.name
+            try:
+                dados = coletar_cluster_paths(cluster, nome, datastore_cache)
+                # O relatorio e gravado logo apos a coleta de cada cluster: no modo "all",
+                # uma falha em um cluster posterior nao perde os anteriores
+                resultado = write_cluster_report(dados, old_hosts, vcenter_host=vcenter_host)
+                resultados.append(resultado)
+                print(resultado['path'])
+            except Exception as e:
+                if not todos:
+                    raise
+                LOGGER.error(f" Erro: falha ao processar o cluster '{nome}': {e}")
+                falhas.append(nome)
+    finally:
+        try:
+            Disconnect(conexao)
+        except Exception as e:
+            LOGGER.debug(f" Logout do vCenter falhou: {e}")
+
+    if falhas:
+        LOGGER.error(f" Erro: {len(falhas)} de {len(clusters)} cluster(s) com falha: {', '.join(falhas)}")
+        return EXIT_ERRO
+
+    divergentes = [h for r in resultados for h in r['divergent_hosts']]
+    hosts_com_falha = [h for r in resultados for h in r['failed_hosts']]
+    if divergentes:
+        LOGGER.warning(f" Aviso: validacao com divergencia em {len(divergentes)} host(s): {', '.join(divergentes)}")
+    if hosts_com_falha:
+        LOGGER.warning(f" Aviso: {len(hosts_com_falha)} host(s) com falha na coleta: {', '.join(hosts_com_falha)}")
+    return EXIT_DIVERGENCIA if divergentes or hosts_com_falha else EXIT_OK
 
 
 def _coletar_e_gerar(conexao, timer, VCENTER_HOST, VCENTER_USER, with_devices):

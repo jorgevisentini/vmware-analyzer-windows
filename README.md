@@ -2,7 +2,7 @@
 
 Ferramenta de inventário e análise de ambientes VMware vSphere/vCenter que coleta informações pela API do vSphere e gera um dashboard HTML interativo.
 
-> Versão do analisador principal: **1.24.1**
+> Versão do analisador principal: **1.28.0**
 
 ## Sumário
 
@@ -15,6 +15,7 @@ Ferramenta de inventário e análise de ambientes VMware vSphere/vCenter que col
 - [Credenciais e Windows DPAPI](#credenciais-e-windows-dpapi)
 - [Uso do analisador principal](#uso-do-analisador-principal)
 - [Parâmetros de linha de comando](#parâmetros-de-linha-de-comando)
+- [Subcomando paths-validation](#subcomando-paths-validation)
 - [Variáveis de ambiente](#variáveis-de-ambiente)
 - [Relatórios gerados](#relatórios-gerados)
 - [Conteúdo do dashboard](#conteúdo-do-dashboard)
@@ -253,7 +254,7 @@ O script tem dois subcomandos e **um deles é obrigatório**; sem subcomando, el
 | Subcomando | Função |
 |---|---|
 | `inventory` | Coleta o inventário do vCenter e gera o relatório HTML. É o modo descrito neste README. |
-| `paths-validation` | Validação de adapters, LUNs e paths de storage de um cluster. Em implementação: o subcomando já existe, mas ainda encerra com erro. |
+| `paths-validation` | Validação de adapters, LUNs e paths de storage de um cluster, com relatório próprio e comparação antes/depois de uma migração. |
 
 Opções comuns aos dois: `-h`, `-v`, `-q` e `--log-file`. `--with-devices` é só do `inventory`; `--cluster` e `--compare-with` são só do `paths-validation`.
 
@@ -332,6 +333,8 @@ Opções desconhecidas ou combinações inválidas encerram o script com uma men
 
 ### Códigos de saída
 
+Os códigos desta tabela são do `inventory`. Os do `paths-validation` estão na [seção própria](#subcomando-paths-validation).
+
 | Código | Significado |
 |---:|---|
 | `0` | Dashboard gerado; a última linha da saída padrão é o caminho do arquivo. |
@@ -340,6 +343,60 @@ Opções desconhecidas ou combinações inválidas encerram o script com uma men
 | `130` | Execução interrompida com `Ctrl+C`. |
 
 Em qualquer saída após a conexão, inclusive erro inesperado ou `Ctrl+C`, a sessão do vCenter é encerrada (logout).
+
+## Subcomando paths-validation
+
+O `paths-validation` incorpora ao analisador a função do projeto `vmware-paths-validation-windows`: coletar adapters (HBAs), LUNs e paths de storage dos hosts de um cluster, gerar um relatório HTML e comparar uma coleta anterior com a atual para validar migrações de storage, zoning ou SAN. Ele não altera nada no vCenter.
+
+### Uso previsto
+
+```powershell
+python vmware-analyzer.py paths-validation --cluster CLUSTER-A
+python vmware-analyzer.py paths-validation --cluster all
+python vmware-analyzer.py paths-validation --cluster CLUSTER-A --compare-with reports\relatorio_antes.html
+```
+
+| Opção | Obrigatória | Descrição |
+|---|---:|---|
+| `--cluster NOME` | Sim | Nome exato do cluster, sem correspondência parcial. `all` (sem diferenciar maiúsculas) processa todos os clusters do vCenter. |
+| `--compare-with RELATORIO.html` | Não | Relatório `paths-validation` anterior, usado como baseline. Não pode ser combinado com `--cluster all`, porque o baseline é de um único cluster. |
+| `-v`, `-q`, `--log-file` | Não | Iguais às do `inventory`. |
+
+Credenciais, senha com DPAPI, `verify_ssl` e conexão são as do `vmware-analyzer.conf`; não existe arquivo de configuração próprio.
+
+### Relatório
+
+- **Um relatório por cluster.** Com `--cluster all`, sai um arquivo para cada cluster, cada um com o nome do seu cluster; uma falha em um cluster não interrompe os demais.
+- **Nome do arquivo:** `reports/vmware-analyzer_paths-validation_report_<CLUSTER>_AAAA-MM-DD_HHMMSS.html`. Caracteres inválidos em nomes de arquivo do Windows no nome do cluster são trocados por `_`. O caminho de cada relatório gerado é impresso na saída padrão; se já existir um arquivo com o mesmo nome (duas execuções no mesmo segundo), é acrescentado `_2`, `_3` etc., e nada é sobrescrito.
+- **Template próprio**, independente do template do `inventory`, mas com o mesmo tema e visual: claro, escuro ou do sistema (padrão: sistema), com a escolha salva no navegador na chave `vmwa-theme`.
+- **Cabeçalho:** data de geração, vCenter, Datacenter e Cluster. As páginas não têm a linha de caminho (breadcrumb) nem a linha de resumo abaixo do título.
+- **Páginas:** Hosts do cluster, Validação de Migração (somente com baseline válido e hosts em comum), Resumo do Host, Storage Adapters, detalhe de cada adapter e Storage Devices.
+- **Baseline:** o próprio relatório carrega os dados da coleta em um JSON oculto, e o relatório gerado hoje serve de baseline para a próxima comparação. Relatórios gerados pelo projeto antigo (`vpv-data`) continuam aceitos como baseline.
+- **Histórico:** o `paths-validation` **não grava nada em `reports/history/`**, que alimenta somente a aba Timeline do `inventory`.
+
+### Validação de migração
+
+A comparação indexa os devices pelo `canonical_name` e considera apenas os hosts presentes nos dois relatórios. Cada host recebe um status:
+
+| Status | Regra |
+|---|---|
+| `Divergencia` | Algum device anterior desapareceu, algum device ficou com menos paths, ou existe path atual fora de `active`/`standby`. |
+| `Atencao` | Sem condição crítica, mas algum device manteve a quantidade de paths e trocou um ou mais Runtime Names. |
+| `OK` | Sem condição crítica e sem troca na composição dos paths. |
+
+Devices novos e aumento na quantidade de paths são informativos e não alteram o status.
+
+### Códigos de saída
+
+| Código | Significado |
+|---:|---|
+| `0` | Relatório(s) gerado(s) sem problemas. |
+| `1` | Erro: configuração, credencial, conexão, cluster não encontrado, baseline inválido ou falha em um cluster. |
+| `2` | Argumentos de linha de comando inválidos. |
+| `3` | Relatório(s) gerado(s), mas com host em `Divergencia` ou host com falha na coleta. |
+| `130` | Execução interrompida com `Ctrl+C`. |
+
+O código `3` existe para tarefas agendadas e automações poderem distinguir "gerou, mas há divergência" de um sucesso limpo, sem abrir o HTML. Ele é diferente do `2` do projeto antigo, porque no analisador o `2` já significa argumentos inválidos. Quem migrar do projeto `vmware-paths-validation-windows` e tratar o código `2` como divergência deve passar a tratar o `3`.
 
 ## Variáveis de ambiente
 
@@ -353,7 +410,7 @@ Em qualquer saída após a conexão, inclusive erro inesperado ou `Ctrl+C`, a se
 | `VMWARE_ANALYZER_WORKERS_LUNS` | até `20` | Número máximo de threads para LUNs. |
 | `VMWARE_ANALYZER_WORKERS_NETWORK` | até `20` | Número máximo de threads para a rede dos hosts (CDP/LLDP). |
 | `VMWARE_ANALYZER_WORKERS_VDS` | até `8` | Número máximo de consultas simultâneas de uplinks (`FetchDVPorts`), uma por vDS. |
-| `VMWARE_ANALYZER_TEMPLATE` | `templates/vmware-analyzer_dashboard_template.html` | Substitui o template do dashboard principal. |
+| `VMWARE_ANALYZER_TEMPLATE` | `templates/vmware-analyzer_inventory_template.html` | Substitui o template do dashboard principal. |
 
 O valor efetivo de cada variável `VMWARE_ANALYZER_WORKERS_*` é limitado à quantidade de itens da respectiva coleta. Valores menores que `1` são convertidos para `1`; valores inválidos são ignorados e o padrão é utilizado.
 
@@ -750,7 +807,7 @@ Use uma conta dedicada e com privilégios mínimos de leitura. O conjunto exato 
 - métricas de performance;
 - snapshots e `layoutEx`;
 - configurações de HA, DRS, EVC, grupos e regras;
-- storage devices, multipath e LUNs dos hosts;
+- storage devices, multipath e LUNs dos hosts (também usados pelo `paths-validation`: adapters, topologia SCSI, paths e extents VMFS dos datastores);
 - vDS, Distributed Port Groups e portas uplink.
 
 Se parte das permissões estiver ausente, o script geralmente continua e preenche os campos indisponíveis com `0`, vazio, `N/A` ou avisos. Isso pode produzir um relatório parcial sem fazer a execução falhar por completo.
@@ -833,7 +890,7 @@ O resumo de desempenho mostra o tempo incremental e acumulado de cada etapa quan
 O template padrão é:
 
 ```text
-templates/vmware-analyzer_dashboard_template.html
+templates/vmware-analyzer_inventory_template.html
 ```
 
 Para usar outro arquivo:
@@ -979,13 +1036,17 @@ vmware-analyzer-windows/
 │   ├── vsphere_connect.py       # SmartConnect compatível com pyVmomi 8/9
 │   ├── inventory.py             # inventário e leitura em lote (Property Collector)
 │   ├── collectors/              # hosts, clusters, VMs, dispositivos, métricas,
-│   │                            # datastores, snapshots, LUNs e vDS
+│   │                            # datastores, snapshots, LUNs, vDS e storage_paths
+│   │                            # (adapters, devices e paths do paths-validation)
 │   ├── payloads.py              # Dashboard, capacidade, desastre, topologia, DRS
 │   ├── history.py               # histórico JSON e timeline
-│   ├── render.py                # dados das tabelas e geração do HTML
+│   ├── render.py                # dados das tabelas e geração do HTML (inventory)
+│   ├── paths_compare.py         # comparação antes/depois e baseline (paths-validation)
+│   ├── paths_report.py          # relatório HTML do paths-validation
 │   ├── log.py, paths.py, util.py
 ├── templates/
-│   └── vmware-analyzer_dashboard_template.html
+│   ├── vmware-analyzer_inventory_template.html
+│   └── vmware-analyzer_paths-validation_template.html
 ├── requirements.txt
 ├── vmware-analyzer.conf          # local, ignorado pelo Git
 ├── reports/                     # gerado localmente, ignorado pelo Git
@@ -998,7 +1059,8 @@ vmware-analyzer-windows/
 |---|---|
 | `vmware-analyzer.py` | Ponto de entrada; chama `vmware_analyzer.cli`. |
 | `vmware_analyzer/` | Coleta, cálculos, histórico e geração do dashboard, um módulo por responsabilidade. |
-| `templates/vmware-analyzer_dashboard_template.html` | Interface principal e lógica JavaScript das tabelas, dashboards e simuladores. |
+| `templates/vmware-analyzer_inventory_template.html` | Interface principal e lógica JavaScript das tabelas, dashboards e simuladores. |
+| `templates/vmware-analyzer_paths-validation_template.html` | Template do relatório do `paths-validation`, independente do template do `inventory`, com o mesmo tema e visual. |
 | `vmware-analyzer.conf` | Credenciais e opções locais. |
 | `reports/` | Dashboards e históricos produzidos em execução. |
 

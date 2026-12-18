@@ -269,7 +269,7 @@ def gerar_html(clusters, hosts, vms, datastores, vcenter_host, vcenter_user,
     }
 
     template_path = (os.getenv('VMWARE_ANALYZER_TEMPLATE')
-                     or str(TEMPLATES_DIR / 'vmware-analyzer_dashboard_template.html'))
+                     or str(TEMPLATES_DIR / 'vmware-analyzer_inventory_template.html'))
     html_content = render_template(template_path, context, data_tokens)
 
     Path(nome_arquivo).parent.mkdir(parents=True, exist_ok=True)

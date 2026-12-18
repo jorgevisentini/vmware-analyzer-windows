@@ -886,6 +886,20 @@ __CYTOSCAPE__
 
       <div class="cl-entry">
         <div class="cl-head">
+          <span class="cl-ver">v1.28.0</span>
+          <span class="cl-date">18/12/2026</span>
+          <span class="cl-tag feat">Feature</span>
+        </div>
+        <ul class="cl-list">
+          <li>Subcomando <b>paths-validation</b> implementado: coleta adapters, LUNs e paths de storage dos hosts de um cluster (<span class="muted">--cluster NOME</span> ou <span class="muted">all</span>) e gera um relat&oacute;rio pr&oacute;prio, <span class="muted">vmware-analyzer_paths-validation_report_CLUSTER_AAAA-MM-DD_HHMMSS.html</span>, com template independente e o mesmo tema e visual do inventory.</li>
+          <li>Com <span class="muted">--compare-with</span>, compara com um relat&oacute;rio anterior e adiciona a p&aacute;gina <b>Valida&ccedil;&atilde;o de Migra&ccedil;&atilde;o</b> (OK, Aten&ccedil;&atilde;o ou Diverg&ecirc;ncia por host). Relat&oacute;rios do projeto vmware-paths-validation-windows continuam aceitos como baseline.</li>
+          <li>C&oacute;digo de sa&iacute;da <b>3</b>: relat&oacute;rio gerado, mas com diverg&ecirc;ncia ou host com falha na coleta. O <b>paths-validation</b> n&atilde;o grava nada em <span class="muted">reports/history</span>.</li>
+          <li>O template do relat&oacute;rio do <b>inventory</b> passa a se chamar <span class="muted">vmware-analyzer_inventory_template.html</span> (antes: <span class="muted">vmware-analyzer_dashboard_template.html</span>). Quem usa <span class="muted">VMWARE_ANALYZER_TEMPLATE</span> com um arquivo pr&oacute;prio n&atilde;o &eacute; afetado.</li>
+        </ul>
+      </div>
+
+      <div class="cl-entry">
+        <div class="cl-head">
           <span class="cl-ver">v1.27.0</span>
           <span class="cl-date">18/12/2026</span>
           <span class="cl-tag feat">Feature</span>
