@@ -268,6 +268,7 @@ def render_table(
     empty_message: str = "Nenhum registro encontrado.",
     searchable: bool | None = None,
     sort_by: str | None = None,
+    build_columns: list[str] | None = None,
 ) -> str:
     """
     Renderiza uma tabela HTML ordenavel (via JS injetado por SiteBuilder.render).
@@ -284,6 +285,9 @@ def render_table(
 
     `sort_by` e a coluna pela qual a tabela ja abre ordenada (ordem natural, crescente); o
     cabecalho dela mostra a seta de ordenacao e um clique nele inverte a ordem.
+
+    `build_columns` lista colunas de ESXi no formato "versao, build" (ex.: "8.0.3, 25067014"):
+    ao clicar no cabecalho, elas ordenam pelo numero do build, como no inventory.
     """
     if not rows:
         return f'<div class="empty-state">{escape(empty_message)}</div>'
@@ -292,10 +296,17 @@ def render_table(
     if badge_column:
         badge_cols.add(badge_column)
 
-    header_html = "".join(
-        f'<th class="sort-asc">{escape(col)}</th>' if col == sort_by else f"<th>{escape(col)}</th>"
-        for col in columns
-    )
+    build_cols = set(build_columns or [])
+
+    def header_cell(col: str) -> str:
+        attrs = ""
+        if col == sort_by:
+            attrs += ' class="sort-asc"'
+        if col in build_cols:
+            attrs += ' data-sort="build"'
+        return f"<th{attrs}>{escape(col)}</th>"
+
+    header_html = "".join(header_cell(col) for col in columns)
 
     if sort_by in columns:
         rows = sorted(rows, key=lambda row: _natural_key(row.get(sort_by, "")))
@@ -637,7 +648,8 @@ def add_index_page(
         ]
     )
     content_html = cards_html + render_table(
-        HOST_TABLE_COLUMNS, summary_rows, badge_column="Estado de Conexao", sort_by="Host"
+        HOST_TABLE_COLUMNS, summary_rows, badge_column="Estado de Conexao", sort_by="Host",
+        build_columns=["Hypervisor"]
     )
     builder.set_index_page(
         heading=f"Hosts do cluster: {builder.cluster_name}",

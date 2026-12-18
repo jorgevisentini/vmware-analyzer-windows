@@ -259,6 +259,10 @@ function vpvSetupSortableTables() {
                 headers.forEach(function (h) { h.classList.remove('sort-asc', 'sort-desc'); });
                 th.classList.add(ascending ? 'sort-asc' : 'sort-desc');
 
+                // data-sort="build": coluna de ESXi "versao, build" ordena pelo build (como no inventory)
+                var mode = th.getAttribute('data-sort');
+                var buildNum = function (s) { var m = /,\s*(\d+)\s*$/.exec(s); return m ? +m[1] : -1; };
+
                 rows.sort(function (rowA, rowB) {
                     var textA = (rowA.children[index].innerText || '').trim();
                     var textB = (rowB.children[index].innerText || '').trim();
@@ -266,7 +270,10 @@ function vpvSetupSortableTables() {
                     var numB = parseFloat(textB.replace(/[^0-9.\-]/g, ''));
                     var isNumeric = /^-?[0-9][0-9.,]*$/.test(textA) && /^-?[0-9][0-9.,]*$/.test(textB);
                     var cmp;
-                    if (isNumeric && !isNaN(numA) && !isNaN(numB)) {
+                    if (mode === 'build') {
+                        cmp = (buildNum(textA) - buildNum(textB)) ||
+                            textA.localeCompare(textB, undefined, { numeric: true, sensitivity: 'base' });
+                    } else if (isNumeric && !isNaN(numA) && !isNaN(numB)) {
                         cmp = numA - numB;
                     } else {
                         cmp = textA.localeCompare(textB, undefined, { numeric: true, sensitivity: 'base' });

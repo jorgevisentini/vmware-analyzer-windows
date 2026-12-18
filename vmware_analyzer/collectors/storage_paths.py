@@ -30,10 +30,9 @@ HOST_SUMMARY_COLUMNS = [
     "Paths",
     "Estado de Conexao",
     "Power State",
-    "Versao ESXi",
-    "Build",
-    "Fabricante",
-    "Modelo",
+    "Hypervisor",
+    "Vendor",
+    "Model",
 ]
 _RUNTIME_NAME_RE = re.compile(r":C\d+:T(\d+):L(\d+)$")
 
@@ -82,11 +81,12 @@ def collect_host_summary(cluster_name: str, host_name: str, host) -> dict:
         connection_state = HOST_CONNECTION_STATE.get(runtime.connectionState, str(runtime.connectionState))
         power_state = HOST_POWER_STATE.get(runtime.powerState, str(runtime.powerState))
 
-    version = build = vendor = model = "N/A"
+    # Hypervisor: versao e build do ESXi, no mesmo formato do inventory (ex.: "8.0.3, 25067014")
+    hypervisor = vendor = model = "N/A"
     product = summary.config.product if summary is not None and summary.config is not None else None
     if product is not None:
-        version = product.version or "N/A"
-        build = product.build or "N/A"
+        parts = (str(product.version or "").strip(), str(product.build or "").strip())
+        hypervisor = ", ".join(part for part in parts if part) or "N/A"
     hardware = summary.hardware if summary is not None else None
     if hardware is not None:
         vendor = hardware.vendor or "N/A"
@@ -97,10 +97,9 @@ def collect_host_summary(cluster_name: str, host_name: str, host) -> dict:
         "Host": host_name,
         "Estado de Conexao": connection_state,
         "Power State": power_state,
-        "Versao ESXi": version,
-        "Build": build,
-        "Fabricante": vendor,
-        "Modelo": model,
+        "Hypervisor": hypervisor,
+        "Vendor": vendor,
+        "Model": model,
     }
 
 

@@ -691,16 +691,17 @@ __CYTOSCAPE__
         <thead><tr>
           <th class="sortable" data-sort="natural" onclick="sortHostsTable(0, this)">Host</th>
           <th class="sortable" data-sort="build" onclick="sortHostsTable(1, this)">Hypervisor</th>
-          <th class="sortable" onclick="sortHostsTable(2, this)">Model</th>
-          <th class="sortable" onclick="sortHostsTable(3, this)">Processor Type</th>
-          <th class="sortable" onclick="sortHostsTable(4, this)">CPUs</th>
-          <th class="sortable" onclick="sortHostsTable(5, this)">Cores/CPU</th>
-          <th class="sortable" onclick="sortHostsTable(6, this)">Total Cores</th>
-          <th class="sortable" onclick="sortHostsTable(7, this)">Memory (GB)</th>
-          <th class="sortable" onclick="sortHostsTable(8, this)">CPU %</th>
-          <th class="sortable" onclick="sortHostsTable(9, this)">Memory %</th>
-          <th class="sortable" onclick="sortHostsTable(10, this)">VMs</th>
-          <th class="sortable" onclick="sortHostsTable(11, this)">vCPU/Core</th>
+          <th class="sortable" onclick="sortHostsTable(2, this)">Vendor</th>
+          <th class="sortable" onclick="sortHostsTable(3, this)">Model</th>
+          <th class="sortable" onclick="sortHostsTable(4, this)">Processor Type</th>
+          <th class="sortable" onclick="sortHostsTable(5, this)">CPUs</th>
+          <th class="sortable" onclick="sortHostsTable(6, this)">Cores/CPU</th>
+          <th class="sortable" onclick="sortHostsTable(7, this)">Total Cores</th>
+          <th class="sortable" onclick="sortHostsTable(8, this)">Memory (GB)</th>
+          <th class="sortable" onclick="sortHostsTable(9, this)">CPU %</th>
+          <th class="sortable" onclick="sortHostsTable(10, this)">Memory %</th>
+          <th class="sortable" onclick="sortHostsTable(11, this)">VMs</th>
+          <th class="sortable" onclick="sortHostsTable(12, this)">vCPU/Core</th>
         </tr></thead>
         <tbody></tbody>
       </table>
@@ -883,6 +884,18 @@ __CYTOSCAPE__
   <div id="tab-changelog" class="tab-panel">
     <h1 class="page-title">VMware Analyzer - Changelog</h1>
     <div class="changelog">
+
+      <div class="cl-entry">
+        <div class="cl-head">
+          <span class="cl-ver">v1.29.0</span>
+          <span class="cl-date">18/12/2026</span>
+          <span class="cl-tag feat">Feature</span>
+        </div>
+        <ul class="cl-list">
+          <li>P&aacute;gina <b>Hosts</b> do <b>inventory</b>: nova coluna <b>Vendor</b> (fabricante do servidor, ex.: <span class="muted">Dell Inc.</span>), entre <b>Hypervisor</b> e <b>Model</b>, coletada de <span class="muted">summary.hardware.vendor</span> na leitura em lote, sem chamadas extras ao vCenter.</li>
+          <li><b>paths-validation</b>, <b>Hosts do cluster</b>: colunas no mesmo padr&atilde;o do inventory &mdash; <em>Versao ESXi</em> e <em>Build</em> viram uma &uacute;nica coluna <b>Hypervisor</b> (ex.: <span class="muted">8.0.3, 25067014</span>, ordenada pelo build), <em>Fabricante</em> vira <b>Vendor</b> e <em>Modelo</em> vira <b>Model</b>.</li>
+        </ul>
+      </div>
 
       <div class="cl-entry">
         <div class="cl-head">
@@ -1472,7 +1485,7 @@ __CYTOSCAPE__
   }
 
   function _rowsHosts(rows) {
-    if (!rows.length) return _vazio(11, '0');
+    if (!rows.length) return _vazio(13, '0');
     return rows.map(function (r) { return '<tr class="ho-row">' + _tds(r) + '</tr>'; }).join('');
   }
 
