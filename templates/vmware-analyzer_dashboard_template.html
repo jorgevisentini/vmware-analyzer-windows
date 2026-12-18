@@ -502,7 +502,7 @@ __CYTOSCAPE__
     <div class="grid cols-3">
       <div class="ex-card"><h3>Estado das VMs</h3><div class="chart-box"><canvas id="vmPower"></canvas></div></div>
       <div class="ex-card"><h3>Distribui&ccedil;&atilde;o por Sistema Operacional</h3><div class="chart-box"><canvas id="osDist"></canvas></div></div>
-      <div class="ex-card"><h3>Armazenamento (TB)</h3><div class="chart-box"><canvas id="storageOverview"></canvas></div></div>
+      <div class="ex-card"><h3 id="hostModelTitle">Servidores por Modelo</h3><div class="chart-box"><canvas id="hostModels"></canvas></div></div>
     </div>
 
     <div class="section-title">Utiliza&ccedil;&atilde;o por Cluster</div>
@@ -513,7 +513,8 @@ __CYTOSCAPE__
     </div>
 
     <div class="section-title">Armazenamento &amp; Snapshots</div>
-    <div class="grid cols-2">
+    <div class="grid cols-3">
+      <div class="ex-card"><h3>Armazenamento (TB)</h3><div class="chart-box tall"><canvas id="storageOverview"></canvas></div></div>
       <div class="ex-card"><h3>Top Datastores por Provisionamento (%)</h3><div class="chart-box tall"><canvas id="topDs"></canvas></div></div>
       <div class="ex-card"><h3>Top VMs por Tamanho de Snapshot (GB)</h3><div class="chart-box tall"><canvas id="topSnap"></canvas></div></div>
     </div>
@@ -689,16 +690,17 @@ __CYTOSCAPE__
       <table id="tbl-hosts">
         <thead><tr>
           <th class="sortable" data-sort="natural" onclick="sortHostsTable(0, this)">Host</th>
-          <th class="sortable" data-sort="build" onclick="sortHostsTable(1, this)">ESXi Version</th>
-          <th class="sortable" onclick="sortHostsTable(2, this)">CPU Model</th>
-          <th class="sortable" onclick="sortHostsTable(3, this)">CPUs</th>
-          <th class="sortable" onclick="sortHostsTable(4, this)">Cores/CPU</th>
-          <th class="sortable" onclick="sortHostsTable(5, this)">Total Cores</th>
-          <th class="sortable" onclick="sortHostsTable(6, this)">Memory (GB)</th>
-          <th class="sortable" onclick="sortHostsTable(7, this)">CPU %</th>
-          <th class="sortable" onclick="sortHostsTable(8, this)">Memory %</th>
-          <th class="sortable" onclick="sortHostsTable(9, this)">VMs</th>
-          <th class="sortable" onclick="sortHostsTable(10, this)">vCPU/Core</th>
+          <th class="sortable" data-sort="build" onclick="sortHostsTable(1, this)">Hypervisor</th>
+          <th class="sortable" onclick="sortHostsTable(2, this)">Model</th>
+          <th class="sortable" onclick="sortHostsTable(3, this)">Processor Type</th>
+          <th class="sortable" onclick="sortHostsTable(4, this)">CPUs</th>
+          <th class="sortable" onclick="sortHostsTable(5, this)">Cores/CPU</th>
+          <th class="sortable" onclick="sortHostsTable(6, this)">Total Cores</th>
+          <th class="sortable" onclick="sortHostsTable(7, this)">Memory (GB)</th>
+          <th class="sortable" onclick="sortHostsTable(8, this)">CPU %</th>
+          <th class="sortable" onclick="sortHostsTable(9, this)">Memory %</th>
+          <th class="sortable" onclick="sortHostsTable(10, this)">VMs</th>
+          <th class="sortable" onclick="sortHostsTable(11, this)">vCPU/Core</th>
         </tr></thead>
         <tbody></tbody>
       </table>
@@ -884,6 +886,29 @@ __CYTOSCAPE__
 
       <div class="cl-entry">
         <div class="cl-head">
+          <span class="cl-ver">v1.26.0</span>
+          <span class="cl-date">18/12/2026</span>
+          <span class="cl-tag feat">Feature</span>
+        </div>
+        <ul class="cl-list">
+          <li><b>Dashboard</b>: novo cart&atilde;o <b>Servidores por Modelo</b> em <b>Vis&atilde;o Geral</b>, com a quantidade de hosts por modelo (at&eacute; 8 modelos; o restante em <em>Outros</em>) e o total no t&iacute;tulo. O cart&atilde;o <b>Armazenamento (TB)</b> passou para <b>Armazenamento &amp; Snapshots</b>.</li>
+        </ul>
+      </div>
+
+      <div class="cl-entry">
+        <div class="cl-head">
+          <span class="cl-ver">v1.25.0</span>
+          <span class="cl-date">18/12/2026</span>
+          <span class="cl-tag feat">Feature</span>
+        </div>
+        <ul class="cl-list">
+          <li>P&aacute;gina <b>Hosts</b>: nova coluna <b>Model</b>, entre <b>Hypervisor</b> e <b>Processor Type</b>, com o modelo do servidor (ex.: <span class="muted">PowerEdge R640</span>), coletado de <span class="muted">summary.hardware.model</span> na leitura em lote, sem chamadas extras ao vCenter.</li>
+          <li>P&aacute;gina <b>Hosts</b>: coluna <b>ESXi Version</b> renomeada para <b>Hypervisor</b> e <b>CPU Model</b> para <b>Processor Type</b>.</li>
+        </ul>
+      </div>
+
+      <div class="cl-entry">
+        <div class="cl-head">
           <span class="cl-ver">v1.24.1</span>
           <span class="cl-date">10/12/2026</span>
           <span class="cl-tag fix">UI</span>
@@ -1007,7 +1032,7 @@ __CYTOSCAPE__
         </div>
         <ul class="cl-list">
           <li>Removidas as op&ccedil;&otilde;es <span class="muted">debug_level</span>, <span class="muted">history_enabled</span>, <span class="muted">history_dir</span> e <span class="muted">history_max_points</span> e a vari&aacute;vel <span class="muted">DEBUG_LEVEL</span>. O progresso &eacute; sempre exibido (use <b>-q</b> para silenciar); <b>-v</b> passa a ativar as mensagens detalhadas. Nova op&ccedil;&atilde;o <b>--log-file</b> para gravar o log em arquivo, no lugar de <span class="muted">log_file</span> do <span class="muted">.conf</span> e o hist&oacute;rico &eacute; sempre gravado em <span class="muted">reports/history</span>, sem limite de pontos na timeline.</li>
-          <li>P&aacute;gina <b>Hosts</b>: lista ordenada por <b>Host</b> ao abrir; a coluna <b>ESXi Version</b> passa a ordenar pelo build.</li>
+          <li>P&aacute;gina <b>Hosts</b>: lista ordenada por <b>Host</b> ao abrir; a coluna <b>Hypervisor</b> passa a ordenar pelo build.</li>
         </ul>
       </div>
 
@@ -1052,7 +1077,7 @@ __CYTOSCAPE__
           <span class="cl-tag feat">Feature</span>
         </div>
         <ul class="cl-list">
-          <li>P&aacute;gina <b>Hosts</b>: nova coluna <b>ESXi Version</b>, entre <b>Host</b> e <b>CPU Model</b>, com a vers&atilde;o e o build do ESXi (ex.: <span class="muted">8.0.3, 25067014</span>), coletados de <span class="muted">summary.config.product</span> na leitura em lote, sem chamadas extras ao vCenter.</li>
+          <li>P&aacute;gina <b>Hosts</b>: nova coluna <b>Hypervisor</b> (antes <em>ESXi Version</em>), entre <b>Host</b> e <b>Processor Type</b> (antes <em>CPU Model</em>), com a vers&atilde;o e o build do ESXi (ex.: <span class="muted">8.0.3, 25067014</span>), coletados de <span class="muted">summary.config.product</span> na leitura em lote, sem chamadas extras ao vCenter.</li>
         </ul>
       </div>
 
@@ -3416,6 +3441,13 @@ __CYTOSCAPE__
       const osPalette = [COL.accent, COL.cyan, COL.purple, COL.green, COL.amber, COL.red, _P.slate, '#14b8a6', '#eab308'];
       doughnut('osDist', osd.map(function (x) { return x.name; }), osd.map(function (x) { return num(x.value); }),
         osd.map(function (_, i) { return osPalette[i % osPalette.length]; }));
+
+      const hm = charts.host_models || [];
+      const hmTotal = hm.reduce(function (a, x) { return a + num(x.value); }, 0);
+      const hmTitle = document.getElementById('hostModelTitle');
+      if (hmTitle && hmTotal) hmTitle.textContent = 'Servidores por Modelo (' + fmt(hmTotal) + ')';
+      doughnut('hostModels', hm.map(function (x) { return x.name; }), hm.map(function (x) { return num(x.value); }),
+        hm.map(function (_, i) { return osPalette[i % osPalette.length]; }));
 
       (function () {
         const c = ctx('storageOverview'); if (!c) return;

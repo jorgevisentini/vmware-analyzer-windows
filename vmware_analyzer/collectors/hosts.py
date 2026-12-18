@@ -19,11 +19,20 @@ def _versao_esxi(summary):
         return ''
 
 
+def _modelo_servidor(summary):
+    """Modelo do servidor (summary.hardware.model), ex.: 'PowerEdge R640'."""
+    try:
+        hw = getattr(summary, 'hardware', None) if summary else None
+        return str(getattr(hw, 'model', '') or '').strip() if hw else ''
+    except Exception:
+        return ''
+
+
 def processar_host_individual(host):
     try:
         host_name = safe_get_value(getattr(host, 'name', None), 'string')
         host_info = {
-            'nome': host_name, 'esxi_version': '', 'cpu_model': 0, 'num_cpus': 0, 'cores_per_cpu': 0,
+            'nome': host_name, 'esxi_version': '', 'model': '', 'cpu_model': 0, 'num_cpus': 0, 'cores_per_cpu': 0,
             'total_cores': 0, 'total_memory_gb': 0, 'cpu_usage_percent': 0,
             'memory_usage_percent': 0, 'vms_count': 0, 'vcpus_per_core': 0
         }
@@ -49,6 +58,7 @@ def processar_host_individual(host):
                 cpu_model = safe_get_value(cpu_pkg.description, 'string')
         host_info['cpu_model'] = cpu_model
         host_info['esxi_version'] = _versao_esxi(summary)
+        host_info['model'] = _modelo_servidor(summary)
         total_memory_bytes = 0
         if hardware and getattr(hardware, 'memorySize', None):
             total_memory_bytes = safe_get_value(hardware.memorySize, 'number')
@@ -88,7 +98,7 @@ def processar_host_individual(host):
         debug_print(f" Erro ao processar host: {e}", 1)
         return {
             'nome': safe_get_value(getattr(host, 'name', None), 'string'),
-            'esxi_version': '', 'cpu_model': 0, 'num_cpus': 0, 'cores_per_cpu': 0, 'total_cores': 0,
+            'esxi_version': '', 'model': '', 'cpu_model': 0, 'num_cpus': 0, 'cores_per_cpu': 0, 'total_cores': 0,
             'total_memory_gb': 0, 'cpu_usage_percent': 0, 'memory_usage_percent': 0,
             'vms_count': 0, 'vcpus_per_core': 0
         }
@@ -115,7 +125,7 @@ def obter_hosts_detalhes_paralelo(hosts_list):
                 debug_print(f" Erro ao processar host: {e}", 1)
                 hosts_info.append({
                     'nome': safe_get_value(getattr(host, 'name', None), 'string'),
-                    'esxi_version': '', 'cpu_model': 0, 'num_cpus': 0, 'cores_per_cpu': 0, 'total_cores': 0,
+                    'esxi_version': '', 'model': '', 'cpu_model': 0, 'num_cpus': 0, 'cores_per_cpu': 0, 'total_cores': 0,
                     'total_memory_gb': 0, 'cpu_usage_percent': 0, 'memory_usage_percent': 0,
                     'vms_count': 0, 'vcpus_per_core': 0
                 })

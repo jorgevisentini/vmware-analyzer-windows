@@ -45,7 +45,10 @@ def _montar_payload_dashboard(clusters, hosts, vms, datastores, vcenter_host,
     mem_usages = []
     hosts_cpu = []
     hosts_mem = []
+    model_counter = {}
     for h in (hosts_info or []):
+        model_name = str(h.get('model') or '').strip() or 'N\u00e3o informado'
+        model_counter[model_name] = model_counter.get(model_name, 0) + 1
         phys_cores += n(h.get('total_cores', 0))
         phys_ram_gb += n(h.get('total_memory_gb', 0))
         cu = n(h.get('cpu_usage_percent', 0))
@@ -124,6 +127,11 @@ def _montar_payload_dashboard(clusters, hosts, vms, datastores, vcenter_host,
     if len(os_sorted) > 8:
         os_dist.append({'name': 'Outros', 'value': sum(val for _, val in os_sorted[8:])})
 
+    model_sorted = sorted(model_counter.items(), key=lambda kv: kv[1], reverse=True)
+    host_models = [{'name': k, 'value': val} for k, val in model_sorted[:8]]
+    if len(model_sorted) > 8:
+        host_models.append({'name': 'Outros', 'value': sum(val for _, val in model_sorted[8:])})
+
     return {
         'generated_at': datetime.now().strftime('%d/%m/%Y - %H:%M:%S'),
         'version': __version__,
@@ -151,7 +159,7 @@ def _montar_payload_dashboard(clusters, hosts, vms, datastores, vcenter_host,
             'vm_power': {'on': vms_on, 'off': vms_off, 'other': vms_other},
             'cluster_cpu': cluster_cpu, 'cluster_mem': cluster_mem,
             'cluster_overcommit': cluster_oc,
-            'top_datastores_prov': top_ds, 'os_distribution': os_dist,
+            'top_datastores_prov': top_ds, 'os_distribution': os_dist, 'host_models': host_models,
             'top_snapshot_vms': top_snap_vms,
         },
         'risks': {

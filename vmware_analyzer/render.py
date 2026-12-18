@@ -94,7 +94,7 @@ def _txt(value):
 # =============================================================================
 
 def _tabela_hosts(hosts_info):
-    return [[_s(h['nome']), _txt(h.get('esxi_version')), _txt(h['cpu_model']), _s(h['num_cpus']), _s(h['cores_per_cpu']),
+    return [[_s(h['nome']), _txt(h.get('esxi_version')), _txt(h.get('model')), _txt(h['cpu_model']), _s(h['num_cpus']), _s(h['cores_per_cpu']),
              _s(h['total_cores']), _s(h['total_memory_gb']), _s(h['cpu_usage_percent']),
              _s(h['memory_usage_percent']), _s(h['vms_count']), _s(h['vcpus_per_core'])]
             for h in (hosts_info or [])]

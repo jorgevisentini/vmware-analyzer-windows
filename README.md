@@ -539,7 +539,7 @@ Campos exibidos:
 - quantidade de VMs;
 - relação vCPU/core.
 
-A lista abre ordenada por Host. A coluna ESXi Version ordena pelo número do build.
+A lista abre ordenada por Host. A coluna Hypervisor ordena pelo número do build.
 
 ### Clusters
 
