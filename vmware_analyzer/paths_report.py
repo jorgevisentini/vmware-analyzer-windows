@@ -178,7 +178,7 @@ def _build_sidebar(hosts: list[str], adapters_by_host: dict[str, list[str]], *, 
     if hosts:
         items.append('<div class="nav-title">Hosts</div>')
 
-    for host_name in hosts:
+    for host_name in sorted(hosts, key=_natural_key):  # ordem natural: esx2 antes de esx10
         adapter_links = "".join(
             _nav_link(adapter_detail_page_id(host_name, adapter_device), adapter_device, css="nav-child")
             for adapter_device in adapters_by_host.get(host_name, [])

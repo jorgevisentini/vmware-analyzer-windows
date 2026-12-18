@@ -2,7 +2,7 @@
 
 Ferramenta de inventário e análise de ambientes VMware vSphere/vCenter que coleta informações pela API do vSphere e gera um dashboard HTML interativo.
 
-> Versão do analisador principal: **1.28.1**
+> Versão do analisador principal: **1.28.2**
 
 ## Sumário
 
