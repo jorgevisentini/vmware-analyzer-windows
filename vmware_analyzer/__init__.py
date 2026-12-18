@@ -1,3 +1,3 @@
 """VMware Analyzer para Windows: inventario do vCenter e dashboard HTML."""
 
-__version__ = "1.28.0"
+__version__ = "1.28.1"

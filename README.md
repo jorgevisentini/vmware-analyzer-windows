@@ -2,7 +2,7 @@
 
 Ferramenta de inventário e análise de ambientes VMware vSphere/vCenter que coleta informações pela API do vSphere e gera um dashboard HTML interativo.
 
-> Versão do analisador principal: **1.28.0**
+> Versão do analisador principal: **1.28.1**
 
 ## Sumário
 
@@ -371,6 +371,7 @@ Credenciais, senha com DPAPI, `verify_ssl` e conexão são as do `vmware-analyze
 - **Template próprio**, independente do template do `inventory`, mas com o mesmo tema e visual: claro, escuro ou do sistema (padrão: sistema), com a escolha salva no navegador na chave `vmwa-theme`.
 - **Cabeçalho:** data de geração, vCenter, Datacenter e Cluster. As páginas não têm a linha de caminho (breadcrumb) nem a linha de resumo abaixo do título.
 - **Páginas:** Hosts do cluster, Validação de Migração (somente com baseline válido e hosts em comum), Resumo do Host, Storage Adapters, detalhe de cada adapter e Storage Devices.
+- **Ordem padrão das tabelas** (ordem natural: `esx2` antes de `esx10`; um clique no cabeçalho reordena): Hosts do cluster por `Host` (sem a coluna `Cluster`, porque o relatório é de um único cluster); Resumo do Host por `Device`, incluindo as LUNs removidas; Storage Adapters por `Adapter`; Storage Devices e os Devices de cada adapter por `Name`, com `Name` antes de `LUN`.
 - **Baseline:** o próprio relatório carrega os dados da coleta em um JSON oculto, e o relatório gerado hoje serve de baseline para a próxima comparação. Relatórios gerados pelo projeto antigo (`vpv-data`) continuam aceitos como baseline.
 - **Histórico:** o `paths-validation` **não grava nada em `reports/history/`**, que alimenta somente a aba Timeline do `inventory`.
 

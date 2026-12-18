@@ -254,6 +254,11 @@ def badge(text: str) -> str:
 _AUTO_SEARCH_MIN_ROWS = 5
 
 
+def _natural_key(value) -> list:
+    """Chave de ordenacao natural, sem diferenciar maiusculas: 'esx2' vem antes de 'esx10'."""
+    return [int(part) if part.isdigit() else part.lower() for part in re.split(r"(\d+)", str(value))]
+
+
 def render_table(
     columns: list[str],
     rows: list[dict],
@@ -262,6 +267,7 @@ def render_table(
     badge_columns: list[str] | None = None,
     empty_message: str = "Nenhum registro encontrado.",
     searchable: bool | None = None,
+    sort_by: str | None = None,
 ) -> str:
     """
     Renderiza uma tabela HTML ordenavel (via JS injetado por SiteBuilder.render).
@@ -275,6 +281,9 @@ def render_table(
 
     `searchable` controla o campo de filtro acima da tabela; None (padrao)
     exibe o filtro apenas quando a tabela tem mais de _AUTO_SEARCH_MIN_ROWS linhas.
+
+    `sort_by` e a coluna pela qual a tabela ja abre ordenada (ordem natural, crescente); o
+    cabecalho dela mostra a seta de ordenacao e um clique nele inverte a ordem.
     """
     if not rows:
         return f'<div class="empty-state">{escape(empty_message)}</div>'
@@ -283,7 +292,13 @@ def render_table(
     if badge_column:
         badge_cols.add(badge_column)
 
-    header_html = "".join(f"<th>{escape(col)}</th>" for col in columns)
+    header_html = "".join(
+        f'<th class="sort-asc">{escape(col)}</th>' if col == sort_by else f"<th>{escape(col)}</th>"
+        for col in columns
+    )
+
+    if sort_by in columns:
+        rows = sorted(rows, key=lambda row: _natural_key(row.get(sort_by, "")))
 
     body_rows = []
     for row in rows:
@@ -438,11 +453,11 @@ def fill_template(template: str, values: dict[str, str]) -> str:
 # --------------------------------------------------------------------------
 VALIDATION_COLUMNS = ["Host", "LUNs Antes", "LUNs Depois", "Paths Antes", "Paths Depois", "Status"]
 STORAGE_ADAPTERS_COLUMNS = ["Adapter", "Model", "Type", "Status", "Identifier", "Targets", "Devices", "Paths"]
-DEVICES_COLUMNS = ["LUN", "Name", "Capacity", "Datastore", "Operation State"]
+DEVICES_COLUMNS = ["Name", "LUN", "Capacity", "Datastore", "Operation State"]
 PATHS_COLUMNS = ["LUN", "Runtime Name", "Target", "Status", "Device"]
 STORAGE_DEVICES_COLUMNS = [
-    "LUN",
     "Name",
+    "LUN",
     "Capacity",
     "Datastore",
     "Operational State",
@@ -451,6 +466,8 @@ STORAGE_DEVICES_COLUMNS = [
     "Paths",
 ]
 HOST_LUN_PATHS_COLUMNS = ["Device", "Qtd Paths", "Paths", "Status"]
+# Colunas exibidas em "Hosts do cluster" (a coluna Cluster fica de fora: o relatorio e de um unico cluster)
+HOST_TABLE_COLUMNS = [column for column in HOST_SUMMARY_COLUMNS if column != "Cluster"]
 
 
 def _escape_join(values) -> str:
@@ -620,7 +637,7 @@ def add_index_page(
         ]
     )
     content_html = cards_html + render_table(
-        HOST_SUMMARY_COLUMNS, summary_rows, badge_column="Estado de Conexao"
+        HOST_TABLE_COLUMNS, summary_rows, badge_column="Estado de Conexao", sort_by="Host"
     )
     builder.set_index_page(
         heading=f"Hosts do cluster: {builder.cluster_name}",
@@ -761,6 +778,7 @@ def add_host_summary_page(
         lun_paths_columns,
         build_lun_paths_rows(device_rows, old_devices_by_canonical),
         badge_columns=["Status", "Alteracao"] if comparing else ["Status"],
+        sort_by="Device",
         empty_message="Nenhuma LUN encontrada neste host.",
     )
     legend_html = ""
@@ -784,6 +802,7 @@ def add_storage_adapters_page(builder: SiteBuilder, adapter_summaries: list[dict
         STORAGE_ADAPTERS_COLUMNS,
         adapter_summaries,
         badge_column="Status",
+        sort_by="Adapter",
         empty_message="Nenhum adaptador de armazenamento encontrado neste host.",
     )
     builder.add_storage_adapters_page(
@@ -798,6 +817,7 @@ def add_storage_devices_page(builder: SiteBuilder, device_rows: list[dict], host
         STORAGE_DEVICES_COLUMNS,
         device_rows,
         badge_column="Operational State",
+        sort_by="Name",
         empty_message="Nenhum device de armazenamento encontrado neste host.",
     )
     builder.add_storage_devices_page(
@@ -813,6 +833,7 @@ def add_adapter_detail_page(builder: SiteBuilder, record: dict, host_name: str) 
         DEVICES_COLUMNS,
         record["devices"],
         badge_column="Operation State",
+        sort_by="Name",
         empty_message="Nenhum device encontrado para este adaptador.",
     )
     paths_html = render_table(
